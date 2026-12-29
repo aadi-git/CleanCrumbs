@@ -51,10 +51,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          printf 'Choose the disk image for your Mac:\n\n- `CleanCrumbs-AppleSilicon-arm64.dmg`: Apple Silicon (M-series) Macs.\n- `CleanCrumbs-Intel-x86_64.dmg`: Intel Macs.\n\nDownload and install only one of these files.\n' > dist/release-notes.md
+          release_notes="docs/releases/${GITHUB_REF_NAME}.md"
+          if [ ! -f "$release_notes" ]; then
+            echo "Missing release notes: $release_notes" >&2
+            exit 1
+          fi
           gh release create "$GITHUB_REF_NAME" \
             --repo aadi-git/CleanCrumbs \
             --title "Clean Crumbs $GITHUB_REF_NAME" \
-            --notes-file dist/release-notes.md \
+            --notes-file "$release_notes" \
             dist/CleanCrumbs-AppleSilicon-arm64.dmg \
             dist/CleanCrumbs-Intel-x86_64.dmg

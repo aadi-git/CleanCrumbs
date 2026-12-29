@@ -4,7 +4,7 @@ A macOS app that finds data left behind by removed apps, and uninstalls apps tog
 
 ## What Clean Crumbs does
 
-- **Find leftovers:** Choose a Basic scan of common cache, log, saved-state, and preference locations, or use Advanced to select from all supported Library locations. Review the exact path, size, and reason each item was matched before selecting anything.
+- **Find leftovers:** Choose a Basic scan of common cache, log, saved-state, and preference locations, or use Advanced to select from all supported Library locations. A scan started from the Dashboard opens the Clean page when it finishes. Review the exact path, size, and reason each item was matched before selecting anything.
 - **Uninstall apps:** Remove an app and any related files you choose. App bundles and selected files are moved to Trash so you can review or restore them.
 - **Clean up:** Review caches, app data, logs, preferences, web data, and launch agents by category. Items are not selected automatically.
 - **Manage CLI tools:** Inspect tools installed by Homebrew, global npm, pipx, uv, or Cargo. Unmanaged commands are inventory-only; supported manager removals require a separate confirmation and are not moved to Trash.
@@ -33,11 +33,11 @@ Requires an Apple Silicon or Intel Mac running macOS 13 or later, with Xcode or 
 Push a version tag to build and publish separate Apple Silicon and Intel DMGs:
 
 ```sh
-git tag v0.7.1
-git push origin v0.7.1
+git tag v0.7.3
+git push origin v0.7.3
 ```
 
-The tag supplies `CFBundleShortVersionString` for release builds. `CFBundleVersion` is derived from the semantic version. In-app updates are future scope; users currently download new versions manually from GitHub Releases. The Sparkle dependency was removed because macOS rejected its ad-hoc-signed framework at launch.
+Every release tag must have a matching `docs/releases/<tag>.md` file; the release workflow publishes those notes with the DMGs. The tag supplies `CFBundleShortVersionString` for release builds. `CFBundleVersion` is derived from the semantic version. In-app updates are future scope; users currently download new versions manually from GitHub Releases. The Sparkle dependency was removed because macOS rejected its ad-hoc-signed framework at launch.
 
 Choose `CleanCrumbs-AppleSilicon-arm64.dmg` for M-series Macs, or `CleanCrumbs-Intel-x86_64.dmg` for Intel Macs. Each DMG contains only its matching executable architecture.
 
