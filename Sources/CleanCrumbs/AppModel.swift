@@ -130,6 +130,7 @@ final class Model: ObservableObject {
             status = "Select at least one Library location before scanning."
             return
         }
+        let startingPage = page ?? .dashboard
         let scanPlaces = selectedScanPlaces
         saveScanScope()
         busy = true; items = []; selection = []; focus = nil; page = .dashboard; status = "Looking…"
@@ -150,8 +151,14 @@ final class Model: ObservableObject {
                 "\(scanPlaces.count)/\(Finder.places.count) locations, \(bytes(total)), \(String(format: "%.1f", elapsed)) s"
             history = Array(([line] + history).prefix(2))
             UserDefaults.standard.set(history, forKey: "scans")
+            navigateAfterScanCompletion(startingPage: startingPage)
             busy = false
         }
+    }
+
+    func navigateAfterScanCompletion(startingPage: Page) {
+        guard startingPage == .dashboard, page == .dashboard else { return }
+        page = .leftovers
     }
 
     func review() {

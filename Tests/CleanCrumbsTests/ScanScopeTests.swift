@@ -49,4 +49,33 @@ final class ScanScopeTests: XCTestCase {
         XCTAssertEqual(model.scanMode, .advanced)
         XCTAssertEqual(model.selectedScanPlaces, Set(["Caches", "Logs"]))
     }
+
+    @MainActor
+    func testCompletedDashboardScanNavigatesToClean() {
+        let suite = "ScanScopeTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = Model(defaults: defaults)
+        model.page = .dashboard
+
+        model.navigateAfterScanCompletion(startingPage: .dashboard)
+
+        XCTAssertEqual(model.page, .leftovers)
+    }
+
+    @MainActor
+    func testScanCompletionPreservesNavigationWhenNotStartedOnDashboardOrUserMovedAway() {
+        let suite = "ScanScopeTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = Model(defaults: defaults)
+        model.page = .dashboard
+
+        model.navigateAfterScanCompletion(startingPage: .leftovers)
+        XCTAssertEqual(model.page, .dashboard)
+
+        model.page = .settings
+        model.navigateAfterScanCompletion(startingPage: .dashboard)
+        XCTAssertEqual(model.page, .settings)
+    }
 }
