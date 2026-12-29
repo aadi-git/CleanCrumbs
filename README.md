@@ -20,6 +20,22 @@ Scanning and cleanup run on your Mac without telemetry. For now, updates are dow
 
 ![Clean Crumbs Dashboard](docs/screenshots/dashboard.png)
 
+### Clean
+
+![Clean Crumbs scan results](docs/screenshots/clean.png)
+
+### Cleanup review
+
+![Clean Crumbs cleanup review](docs/screenshots/cleanup.png)
+
+### Uninstall
+
+![Clean Crumbs uninstall](docs/screenshots/uninstall.png)
+
+### Activity
+
+![Clean Crumbs activity](docs/screenshots/activity.png)
+
 ## Build
 
 Requires an Apple Silicon or Intel Mac running macOS 13 or later, with Xcode or the Command Line Tools to build.
