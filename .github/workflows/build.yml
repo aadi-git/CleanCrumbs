@@ -1,0 +1,16 @@
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+jobs:
+  dmg:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SimpleCleanup
+          path: dist/SimpleCleanup.dmg
