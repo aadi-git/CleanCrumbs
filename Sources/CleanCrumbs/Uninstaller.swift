@@ -7,6 +7,15 @@ struct AppItem: Identifiable, Sendable {
     let name, bundleID: String
 }
 
+enum AppProcessMatcher {
+    static func matches(bundleIdentifier: String?, executableURL: URL?, app: AppItem) -> Bool {
+        guard bundleIdentifier != app.bundleID else { return true }
+        guard let executableURL else { return false }
+        return executableURL.standardizedFileURL.path
+            .hasPrefix(app.url.standardizedFileURL.path + "/")
+    }
+}
+
 struct Related: Identifiable, Sendable {
     var id: URL { url }
     let url: URL
@@ -77,7 +86,10 @@ final class UninstallModel: ObservableObject {
     @Published var busy = false
     @Published var confirming = false
     @Published var confirmingCLI = false
+    @Published var needsQuit = false
+    @Published var isRequestingQuit = false
     @Published var message = ""
+    private var quitMonitor: Task<Void, Never>?
 
     init() { reload() }
 
@@ -93,6 +105,7 @@ final class UninstallModel: ObservableObject {
     }
 
     func choose(_ app: AppItem) {
+        resetQuitRequest()
         chosen = app; chosenCLI = nil; related = []; ticked = []; message = ""; busy = true
         let all = apps
         Task {
@@ -105,11 +118,19 @@ final class UninstallModel: ObservableObject {
     }
 
     func chooseCLI(_ tool: CLITool) {
+        resetQuitRequest()
         chosen = nil
         chosenCLI = tool
         related = []
         ticked = []
         message = ""
+    }
+
+    func resetQuitRequest() {
+        quitMonitor?.cancel()
+        quitMonitor = nil
+        needsQuit = false
+        isRequestingQuit = false
     }
 
     func drop(_ urls: [URL]) -> Bool {
@@ -139,10 +160,13 @@ final class UninstallModel: ObservableObject {
     }
 
     func uninstall() {
-        guard let app = chosen else { return }
-        if NSWorkspace.shared.runningApplications.contains(where: { $0.bundleIdentifier == app.bundleID }) {
-            message = "Quit \(app.name) first, then try again."; return
+        guard let app = chosen, !isRequestingQuit else { return }
+        if !runningApplications(for: app).isEmpty {
+            needsQuit = true
+            message = "\(app.name) is still running in the background. Ask it to quit below, or quit it manually before trying again."
+            return
         }
+        needsQuit = false
         do {
             try trashApp(app.url)
             Scanner.log("trashed \(app.url.path)")
@@ -164,6 +188,87 @@ final class UninstallModel: ObservableObject {
         message = "Moved \(app.name) to Trash." + (failed.isEmpty ? "" : " Failed: " + failed.joined(separator: "; "))
         chosen = nil; related = []; ticked = []
         apps.removeAll { $0.url == app.url }
+    }
+
+    func beginUninstall() {
+        guard let app = chosen, !isRequestingQuit else { return }
+        guard runningApplications(for: app).isEmpty else {
+            needsQuit = true
+            message = "\(app.name) is still running in the background. Ask it to quit below, or quit it manually."
+            return
+        }
+        needsQuit = false
+        confirming = true
+    }
+
+    func requestQuit() {
+        guard let app = chosen, !isRequestingQuit else { return }
+        let running = runningApplications(for: app)
+        guard !running.isEmpty else {
+            needsQuit = false
+            message = "\(app.name) has quit. Select Uninstall… to review and confirm removal."
+            return
+        }
+
+        needsQuit = false
+        isRequestingQuit = true
+        message = "Waiting for \(app.name) to quit…"
+        quitMonitor = Task { [weak self] in
+            await Task.yield()
+            guard !Task.isCancelled, let self, self.chosen?.url == app.url else { return }
+
+            let current = self.runningApplications(for: app)
+            if current.isEmpty {
+                self.isRequestingQuit = false
+                self.quitMonitor = nil
+                self.message = "\(app.name) has quit. Select Uninstall… to review and confirm removal."
+                return
+            }
+
+            var failed = false
+            for process in current {
+                if !process.terminate() && !process.isTerminated {
+                    failed = true
+                }
+            }
+            if failed && !self.runningApplications(for: app).isEmpty {
+                self.isRequestingQuit = false
+                self.quitMonitor = nil
+                self.message = "Could not ask \(app.name) to quit. Select Uninstall… to check again, or quit it manually."
+                return
+            }
+
+            for _ in 0..<40 {
+                do {
+                    try await Task.sleep(nanoseconds: 250_000_000)
+                } catch is CancellationError {
+                    return
+                } catch {
+                    self.isRequestingQuit = false
+                    self.quitMonitor = nil
+                    self.message = "Could not check whether \(app.name) quit: \(error.localizedDescription)"
+                    return
+                }
+                guard !Task.isCancelled, self.chosen?.url == app.url else { return }
+                if self.runningApplications(for: app).isEmpty {
+                    self.isRequestingQuit = false
+                    self.quitMonitor = nil
+                    self.message = "\(app.name) has quit. Select Uninstall… to review and confirm removal."
+                    return
+                }
+            }
+
+            self.isRequestingQuit = false
+            self.quitMonitor = nil
+            self.message = "\(app.name) is still running. Select Uninstall… to check again, or quit it manually."
+        }
+    }
+
+    private func runningApplications(for app: AppItem) -> [NSRunningApplication] {
+        NSWorkspace.shared.runningApplications.filter {
+            AppProcessMatcher.matches(bundleIdentifier: $0.bundleIdentifier,
+                                      executableURL: $0.executableURL, app: app)
+        }
     }
 
     func uninstallCLI() {
@@ -335,7 +440,8 @@ struct UninstallPage: View {
                             }
                         }
                     }
-                    Button("Uninstall…") { model.confirming = true }.buttonStyle(Pill()).disabled(model.busy)
+                    Button("Uninstall…") { model.beginUninstall() }
+                        .buttonStyle(Pill()).disabled(model.busy || model.isRequestingQuit)
                 } else {
                     VStack(spacing: 12) {
                         Image(systemName: "square.and.arrow.down.on.square").font(.system(size: 44)).foregroundStyle(.blue)
@@ -345,11 +451,24 @@ struct UninstallPage: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(style: StrokeStyle(lineWidth: 2, dash: [8])).foregroundStyle(.secondary))
                 }
-                Text(model.message).font(.caption).foregroundStyle(.orange).textSelection(.enabled)
+                if model.needsQuit, let app = model.chosen {
+                    Button("Ask \(app.name) to quit") { model.requestQuit() }
+                        .buttonStyle(Pill())
+                        .disabled(model.busy || model.isRequestingQuit)
+                        .help("Requests a normal quit. Clean Crumbs will not force quit or remove anything.")
+                }
+                if model.isRequestingQuit, let app = model.chosen {
+                    ProgressView("Waiting for \(app.name) to quit…")
+                        .controlSize(.small)
+                        .font(.caption)
+                } else {
+                    Text(model.message).font(.caption).foregroundStyle(.orange).textSelection(.enabled)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .onChange(of: model.section) { _ in
+            model.resetQuitRequest()
             model.chosen = nil
             model.chosenCLI = nil
             model.message = ""

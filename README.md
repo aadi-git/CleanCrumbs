@@ -5,7 +5,7 @@ A macOS app that finds data left behind by removed apps, and uninstalls apps tog
 ## What Clean Crumbs does
 
 - **Find leftovers:** Choose a Basic scan of common cache, log, saved-state, and preference locations, or use Advanced to select from all supported Library locations. A scan started from the Dashboard opens the Clean page when it finishes. Review the exact path, size, and reason each item was matched before selecting anything.
-- **Uninstall apps:** Remove an app and any related files you choose. App bundles and selected files are moved to Trash so you can review or restore them.
+- **Uninstall apps:** Remove an app and any related files you choose. App bundles and selected files are moved to Trash so you can review or restore them. If an app is still running, ask it to quit normally; Clean Crumbs shows progress while waiting, and nothing is removed until you confirm again.
 - **Clean up:** Review caches, app data, logs, preferences, web data, and launch agents by category. Items are not selected automatically.
 - **Manage CLI tools:** Inspect tools installed by Homebrew, global npm, pipx, uv, or Cargo. Unmanaged commands are inventory-only; supported manager removals require a separate confirmation and are not moved to Trash.
 - **Review and settings:** Check scan activity, see where the app looks, and open macOS Full Disk Access settings if a folder cannot be read.
