@@ -13,10 +13,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Run tests
         run: swift test --build-system native
-      - name: Build universal DMG and ZIP
+      - name: Build architecture-specific DMGs
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         run: make dmg
-      - name: Build versioned universal release
+      - name: Build versioned architecture-specific release
         if: startsWith(github.ref, 'refs/tags/')
         run: make dmg VERSION="$(printf '%s' "$GITHUB_REF_NAME" | sed 's/^v//')"
       - name: Upload build artifact
@@ -25,16 +25,16 @@ jobs:
         with:
           name: CleanCrumbs
           path: |
-            dist/CleanCrumbs.dmg
-            dist/CleanCrumbs.zip
+            dist/CleanCrumbs-AppleSilicon-arm64.dmg
+            dist/CleanCrumbs-Intel-x86_64.dmg
       - name: Upload release assets
         if: startsWith(github.ref, 'refs/tags/')
         uses: actions/upload-artifact@v4
         with:
           name: CleanCrumbs
           path: |
-            dist/CleanCrumbs.dmg
-            dist/CleanCrumbs.zip
+            dist/CleanCrumbs-AppleSilicon-arm64.dmg
+            dist/CleanCrumbs-Intel-x86_64.dmg
 
   release:
     if: startsWith(github.ref, 'refs/tags/')
@@ -50,4 +50,11 @@ jobs:
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --repo aadi-git/CleanCrumbs dist/CleanCrumbs.dmg dist/CleanCrumbs.zip --generate-notes
+        run: |
+          printf 'Choose the disk image for your Mac:\n\n- `CleanCrumbs-AppleSilicon-arm64.dmg`: Apple Silicon (M-series) Macs.\n- `CleanCrumbs-Intel-x86_64.dmg`: Intel Macs.\n\nDownload and install only one of these files.\n' > dist/release-notes.md
+          gh release create "$GITHUB_REF_NAME" \
+            --repo aadi-git/CleanCrumbs \
+            --title "Clean Crumbs $GITHUB_REF_NAME" \
+            --notes-file dist/release-notes.md \
+            dist/CleanCrumbs-AppleSilicon-arm64.dmg \
+            dist/CleanCrumbs-Intel-x86_64.dmg

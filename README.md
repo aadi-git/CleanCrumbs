@@ -2,18 +2,37 @@
 
 A macOS app that finds data left behind by removed apps, and uninstalls apps together with their related files. File and GUI-app removals go to the Trash. Supported CLI tools are removed through their package manager after a separate confirmation; that action is not Trash-based.
 
+## What Clean Crumbs does
+
+- **Find leftovers:** Scan common user Library folders for data that may belong to removed apps. Review the exact path, size, and reason each item was matched before selecting anything.
+- **Uninstall apps:** Remove an app and any related files you choose. App bundles and selected files are moved to Trash so you can review or restore them.
+- **Clean up:** Review caches, app data, logs, preferences, web data, and launch agents by category. Items are not selected automatically.
+- **Manage CLI tools:** Inspect tools installed by Homebrew, global npm, pipx, uv, or Cargo. Unmanaged commands are inventory-only; supported manager removals require a separate confirmation and are not moved to Trash.
+- **Review and settings:** Check scan activity, see where the app looks, and open macOS Full Disk Access settings if a folder cannot be read.
+
+Scanning and cleanup run on your Mac without telemetry. For now, updates are downloaded manually from GitHub Releases; in-app updating is future scope.
+
+### Settings
+
+![Clean Crumbs Settings](docs/screenshots/settings.png)
+
+### Dashboard
+
+![Clean Crumbs Dashboard](docs/screenshots/dashboard.png)
+
 ## Build
 
 Requires an Apple Silicon or Intel Mac running macOS 13 or later, with Xcode or the Command Line Tools to build.
 
-- `make run` builds a universal app and opens it
-- `make dmg` creates a universal `dist/CleanCrumbs.dmg`
+- `make run` builds and opens the app for the current Mac
+- `make dmg` creates separate Apple Silicon and Intel DMGs in `dist/`
+- `make dmg-arm64` or `make dmg-x86_64` builds only one architecture
 
 In VS Code, press Cmd+Shift+B to run.
 
 ## GitHub Releases
 
-Push a version tag to build the DMG and ZIP, then publish both as assets on a GitHub Release:
+Push a version tag to build and publish separate Apple Silicon and Intel DMGs:
 
 ```sh
 git tag v0.7.1
@@ -21,6 +40,8 @@ git push origin v0.7.1
 ```
 
 The tag supplies `CFBundleShortVersionString` for release builds. `CFBundleVersion` is derived from the semantic version. In-app updates are future scope; users currently download new versions manually from GitHub Releases. The Sparkle dependency was removed because macOS rejected its ad-hoc-signed framework at launch.
+
+Choose `CleanCrumbs-AppleSilicon-arm64.dmg` for M-series Macs, or `CleanCrumbs-Intel-x86_64.dmg` for Intel Macs. Each DMG contains only its matching executable architecture.
 
 Builds are still ad-hoc signed by default. This removes the observed Sparkle loader failure, but does not make the app Apple-trusted; downloaded builds may still show Gatekeeper warnings or be refused. For local development, sign with an available Apple Development identity:
 
@@ -32,8 +53,8 @@ For general distribution without signing warnings, use Developer ID signing and 
 
 ### Release checklist
 
-- [ ] Run tests and build the universal DMG and ZIP from a version tag.
-- [ ] Verify the app launches from the downloaded DMG on macOS 13+ with Apple Silicon and Intel.
+- [ ] Run tests and build both architecture-specific DMGs from a version tag.
+- [ ] Verify each DMG launches on its matching Mac architecture with macOS 13+.
 - [ ] Document that updates are manual and link users to the latest GitHub Release.
 - [ ] Revisit Developer ID signing/notarization before promising warning-free distribution.
 - [ ] Revisit in-app updates as a future feature.
