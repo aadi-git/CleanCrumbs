@@ -10,7 +10,13 @@ struct Activity: View {
 }
 
 struct SettingsPage: View {
+    @EnvironmentObject private var updater: AppUpdater
+
     var body: some View {
+        Text("Updates").font(.headline)
+        Text("Clean Crumbs checks for updates periodically. Scanning and cleanup stay on this Mac; only update checks and downloads use the network. Updates are never installed silently.")
+            .font(.callout).foregroundStyle(.secondary)
+        Button("Check for Updates…", action: updater.checkForUpdates)
         Text("Permissions").font(.headline)
         Text("Some folders can only be read with Full Disk Access.")
         Button("Open Full Disk Access settings") {

@@ -22,8 +22,9 @@ struct ContentView: View {
                     .buttonStyle(.plain)
                 }
                 Spacer()
-                Label("Local only", systemImage: "lock.shield").font(.caption).foregroundStyle(.secondary)
-                Text("Version 0.7").font(.caption2).foregroundStyle(.secondary)
+                Label("No telemetry", systemImage: "lock.shield").font(.caption).foregroundStyle(.secondary)
+                Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown")")
+                    .font(.caption2).foregroundStyle(.secondary)
             }
             .padding(14).frame(width: 200)
             .background(Theme.side, in: RoundedRectangle(cornerRadius: 14))
