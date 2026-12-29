@@ -59,29 +59,57 @@ enum Apps {
 
 @MainActor
 final class UninstallModel: ObservableObject {
+    enum Section: String, CaseIterable, Identifiable {
+        case apps = "Apps"
+        case cliTools = "CLI tools"
+        var id: Self { self }
+    }
+
+    @Published var section: Section = .apps
     @Published var apps: [AppItem] = []
+    @Published var cliTools: [CLITool] = []
+    @Published var cliWarnings: [String] = []
     @Published var chosen: AppItem?
+    @Published var chosenCLI: CLITool?
     @Published var related: [Related] = []
     @Published var ticked = Set<URL>()
     @Published var search = ""
     @Published var busy = false
     @Published var confirming = false
+    @Published var confirmingCLI = false
     @Published var message = ""
 
     init() { reload() }
 
-    func reload() { Task { apps = await Task.detached { Apps.installed() }.value } }
+    func reload() {
+        busy = true
+        Task {
+            let result = await Task.detached { (Apps.installed(), CLIInventory.discover()) }.value
+            apps = result.0
+            cliTools = result.1.tools
+            cliWarnings = result.1.warnings
+            busy = false
+        }
+    }
 
     func choose(_ app: AppItem) {
-        chosen = app; related = []; ticked = []; message = ""; busy = true
+        chosen = app; chosenCLI = nil; related = []; ticked = []; message = ""; busy = true
         let all = apps
         Task {
             let result = await Task.detached { Apps.related(to: app, all: all) }.value
             guard chosen?.url == app.url else { return }
             related = result
-            ticked = Set(result.filter(\.exact).map(\.url))
+            ticked = []
             busy = false
         }
+    }
+
+    func chooseCLI(_ tool: CLITool) {
+        chosen = nil
+        chosenCLI = tool
+        related = []
+        ticked = []
+        message = ""
     }
 
     func drop(_ urls: [URL]) -> Bool {
@@ -137,6 +165,31 @@ final class UninstallModel: ObservableObject {
         chosen = nil; related = []; ticked = []
         apps.removeAll { $0.url == app.url }
     }
+
+    func uninstallCLI() {
+        guard let tool = chosenCLI else { return }
+        busy = true
+        message = "Removing \(tool.package) with \(tool.manager.title)…"
+        Task {
+            do {
+                try await Task.detached { try CLIInventory.uninstall(tool) }.value
+                let result = await Task.detached { CLIInventory.discover() }.value
+                cliTools = result.tools
+                cliWarnings = result.warnings
+                if result.tools.contains(where: { $0.id == tool.id }) {
+                    message = "\(tool.manager.title) completed, but \(tool.package) is still listed as installed."
+                } else {
+                    Scanner.log("uninstalled CLI package \(tool.package) via \(tool.manager.title)")
+                    message = "\(tool.package) was removed by \(tool.manager.title). This manager action did not use Trash."
+                    chosenCLI = nil
+                }
+            } catch {
+                message = "Could not remove \(tool.package): \(error.localizedDescription)"
+                Scanner.log("failed CLI uninstall \(tool.package) via \(tool.manager.title): \(error.localizedDescription)")
+            }
+            busy = false
+        }
+    }
 }
 
 @MainActor
@@ -147,11 +200,6 @@ func copyMenu(_ text: String, _ url: URL) -> some View {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
         }
-        Button("Search on web") {
-            var search = URLComponents(string: "https://www.google.com/search")
-            search?.queryItems = [URLQueryItem(name: "q", value: text)]
-            if let link = search?.url { NSWorkspace.shared.open(link) }
-        }
     }
 }
 
@@ -160,34 +208,112 @@ struct UninstallPage: View {
     var shown: [AppItem] {
         model.search.isEmpty ? model.apps : model.apps.filter { $0.name.localizedCaseInsensitiveContains(model.search) }
     }
+    var shownCLI: [CLITool] {
+        model.search.isEmpty ? model.cliTools : model.cliTools.filter {
+            $0.package.localizedCaseInsensitiveContains(model.search)
+                || $0.executables.contains { $0.localizedCaseInsensitiveContains(model.search) }
+                || $0.manager.title.localizedCaseInsensitiveContains(model.search)
+        }
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 18) {
             VStack {
-                TextField("Search apps", text: $model.search).textFieldStyle(.roundedBorder)
+                Picker("Installed software", selection: $model.section) {
+                    ForEach(UninstallModel.Section.allCases) { section in
+                        Text(section.rawValue).tag(section)
+                    }
+                }
+                .pickerStyle(.segmented)
+                TextField(model.section == .apps ? "Search apps" : "Search CLI tools", text: $model.search)
+                    .textFieldStyle(.roundedBorder)
                 ScrollView {
                     LazyVStack(spacing: 4) {
-                        ForEach(shown) { app in
-                            Button { model.choose(app) } label: {
-                                HStack {
-                                    Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path)).resizable().frame(width: 28, height: 28)
-                                    Text(app.name).lineLimit(1)
-                                    Spacer()
+                        if model.section == .apps {
+                            ForEach(shown) { app in
+                                Button { model.choose(app) } label: {
+                                    HStack {
+                                        Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path)).resizable().frame(width: 28, height: 28)
+                                        Text(app.name).lineLimit(1)
+                                        Spacer()
+                                    }
+                                    .padding(8)
+                                    .background(model.chosen?.url == app.url ? Color.white.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 8))
+                                    .contentShape(Rectangle())
                                 }
-                                .padding(8)
-                                .background(model.chosen?.url == app.url ? Color.white.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 8))
-                                .contentShape(Rectangle())
+                                .buttonStyle(.plain)
+                                .contextMenu { copyMenu(app.name, app.url) }
                             }
-                            .buttonStyle(.plain)
-                            .contextMenu { copyMenu(app.name, app.url) }
+                        } else {
+                            ForEach(shownCLI) { tool in
+                                Button { model.chooseCLI(tool) } label: {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        HStack {
+                                            Text(tool.package).lineLimit(1)
+                                            Spacer()
+                                            Text(tool.manager == .unmanaged ? "Unmanaged" : tool.version)
+                                                .font(.caption2).foregroundStyle(.secondary)
+                                        }
+                                        Text("\(tool.manager.title) · \(tool.executables.joined(separator: ", "))")
+                                            .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                    }
+                                    .padding(8)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(model.chosenCLI?.id == tool.id ? Color.white.opacity(0.09) : .clear,
+                                                in: RoundedRectangle(cornerRadius: 8))
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
                         }
+                    }
+                }
+                if model.section == .cliTools {
+                    ForEach(model.cliWarnings, id: \.self) { warning in
+                        Text(warning).font(.caption2).foregroundStyle(.orange).lineLimit(3)
+                    }
+                    if model.busy && model.cliTools.isEmpty {
+                        ProgressView("Checking package managers…").font(.caption)
+                    } else if model.cliTools.isEmpty && model.cliWarnings.isEmpty {
+                        Text("No supported CLI tools found. Manual and Go-installed binaries are not managed here.")
+                            .font(.caption2).foregroundStyle(.secondary)
                     }
                 }
             }
             .frame(width: 260)
 
             VStack(alignment: .leading, spacing: 10) {
-                if let app = model.chosen {
+                if let tool = model.chosenCLI {
+                    Text(tool.package).font(.title3.bold()).textSelection(.enabled)
+                    if tool.manager == .unmanaged {
+                        Text("Unmanaged command").font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text("\(tool.manager.title) · version \(tool.version)")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Text("\(tool.manager == .unmanaged ? "Command path" : "Package manager"): \(tool.managerPath)")
+                        .font(.caption).textSelection(.enabled)
+                    if tool.manager != .unmanaged {
+                        Text("Package location: \(tool.installLocation)")
+                            .font(.caption).textSelection(.enabled)
+                    }
+                    Text("Executables: \(tool.executables.joined(separator: ", "))")
+                        .font(.caption).textSelection(.enabled)
+                    if tool.manager == .unmanaged {
+                        Text("No package manager could be verified. Clean Crumbs will not remove this command.")
+                            .font(.caption).foregroundStyle(.orange)
+                    } else {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("Removal command").font(.caption.bold())
+                            Text(tool.commandDescription).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                        }
+                        .card()
+                        Text("This runs the package manager as your user. It is not moved to Trash and may not be recoverable from Clean Crumbs.")
+                            .font(.caption).foregroundStyle(.orange)
+                        Button("Uninstall CLI tool…") { model.confirmingCLI = true }
+                            .buttonStyle(Pill()).disabled(model.busy)
+                    }
+                } else if let app = model.chosen {
                     Text(app.name).font(.title3.bold()).textSelection(.enabled)
                     Text(app.bundleID).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                     if model.busy { ProgressView().controlSize(.small) }
@@ -199,7 +325,8 @@ struct UninstallPage: View {
                                         set: { if $0 { model.ticked.insert(item.url) } else { model.ticked.remove(item.url) } })).labelsHidden()
                                     VStack(alignment: .leading) {
                                         Text(item.url.path).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
-                                        if !item.exact { Text("Check: matched by name only").font(.caption2).foregroundStyle(.orange) }
+                                        Text(item.exact ? "Bundle identifier match" : "Name-only match; review carefully")
+                                            .font(.caption2).foregroundStyle(item.exact ? Color.secondary : Color.orange)
                                     }
                                     Spacer()
                                     Text(bytes(item.size)).font(.caption).monospacedDigit()
@@ -222,10 +349,21 @@ struct UninstallPage: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .onChange(of: model.section) { _ in
+            model.chosen = nil
+            model.chosenCLI = nil
+            model.message = ""
+        }
         .dropDestination(for: URL.self) { urls, _ in model.drop(urls) }
         .confirmationDialog("Move \(model.chosen?.name ?? "") and \(model.ticked.count) related items to Trash?",
                             isPresented: $model.confirming) {
             Button("Move to Trash", role: .destructive, action: model.uninstall)
+        }
+        .confirmationDialog("Run \(model.chosenCLI?.manager.title ?? "") to uninstall \(model.chosenCLI?.package ?? "")?",
+                            isPresented: $model.confirmingCLI) {
+            Button("Run manager uninstall", role: .destructive, action: model.uninstallCLI)
+        } message: {
+            Text("\(model.chosenCLI?.commandDescription ?? "")\n\nThis action is not Trash-based. Clean Crumbs will not use sudo.")
         }
     }
 }

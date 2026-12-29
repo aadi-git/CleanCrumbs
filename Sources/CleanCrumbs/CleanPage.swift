@@ -36,7 +36,10 @@ struct Leftovers: View {
                 Divider()
                 ScrollView {
                     LazyVStack(spacing: 10) {
-                        ForEach(model.rows(model.category).filter { model.search.isEmpty || $0.item.id.localizedCaseInsensitiveContains(model.search) }, id: \.entry.url) { row in
+                        ForEach(model.rows(model.category).filter {
+                            model.search.isEmpty || $0.item.id.localizedCaseInsensitiveContains(model.search)
+                                || $0.entry.url.path.localizedCaseInsensitiveContains(model.search)
+                        }, id: \.entry.url) { row in
                             HStack {
                                 Toggle("Select \(row.item.id)", isOn: model.checked(row.entry.url)).labelsHidden()
                                 FolderRow(item: row.item, entry: row.entry) { EmptyView() }
@@ -73,8 +76,11 @@ struct FolderRow<Action: View>: View {
             Image(nsImage: appIcon(item.id, entry.url)).resizable().frame(width: 28, height: 28)
             VStack(alignment: .leading) {
                 Text(item.id).lineLimit(1).textSelection(.enabled)
-                Text(item.note == "Likely leftover" ? entry.place : "\(entry.place) · \(item.note)")
-                    .font(.caption2).foregroundStyle(item.note == "Likely leftover" ? Color.secondary : .orange)
+                Text(entry.url.path).font(.caption2).foregroundStyle(.secondary)
+                    .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                Text(entry.matchReason).font(.caption2)
+                    .foregroundStyle(entry.uncertain ? Color.orange : Color.secondary)
+                    .lineLimit(2)
             }
             Spacer()
             Text(bytes(entry.size)).font(.caption).monospacedDigit()

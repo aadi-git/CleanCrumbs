@@ -6,6 +6,8 @@ struct Entry: Identifiable, Sendable {
     let url: URL
     var size: Int64
     let place: String
+    let matchReason: String
+    let uncertain: Bool
 }
 
 struct Leftover: Identifiable, Sendable {
@@ -18,6 +20,8 @@ struct Leftover: Identifiable, Sendable {
 struct InstalledApps {
     var identifiers = Set<String>()
     var names = Set<String>()
+    var cliTools: [CLITool] = []
+    var cliInventoryWarnings: [String] = []
 }
 
 struct CleanGroup: Hashable, Identifiable {

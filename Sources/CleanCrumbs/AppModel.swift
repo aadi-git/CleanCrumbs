@@ -37,7 +37,9 @@ final class Model: ObservableObject {
         items.flatMap { item in item.entries.filter { c.places.contains($0.place) }.map { (item: item, entry: $0) } }
             .sorted { $0.entry.size > $1.entry.size }
     }
-    func safe(_ c: CleanGroup) -> [URL] { rows(c).filter { $0.item.note == "Likely leftover" }.map(\.entry.url) }
+    func safe(_ c: CleanGroup) -> [URL] {
+        rows(c).filter { !$0.entry.uncertain && $0.item.note == "Likely leftover" }.map(\.entry.url)
+    }
     func allSafe(_ c: CleanGroup) -> Binding<Bool> {
         Binding(get: { !self.safe(c).isEmpty && self.safe(c).allSatisfy { self.selection.contains($0) } },
                 set: { if $0 { self.selection.formUnion(self.safe(c)) } else { self.selection.subtract(self.rows(c).map(\.entry.url)) } })
@@ -65,9 +67,10 @@ final class Model: ObservableObject {
             }.value
             progress = nil
             items = result.items
-            status = "\(items.count) possible leftovers."
+            let elapsed = Date().timeIntervalSince(started)
+            status = "\(items.count) possible leftovers found in \(String(format: "%.1f", elapsed)) s."
             if !result.unreadable.isEmpty { status += " Could not read: " + result.unreadable.joined(separator: ", ") }
-            let line = "\(Date().formatted(date: .abbreviated, time: .shortened)): \(items.count) leftovers, \(bytes(total))"
+            let line = "\(Date().formatted(date: .abbreviated, time: .shortened)): \(items.count) leftovers, \(bytes(total)), \(String(format: "%.1f", elapsed)) s"
             history = Array(([line] + history).prefix(2))
             UserDefaults.standard.set(history, forKey: "scans")
             busy = false
