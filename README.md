@@ -32,7 +32,18 @@ Never commit or share the private key.
 
 Sparkle checks for updates automatically and offers a “Check for Updates…” action in the app menu and Settings. Existing installs need to install a Sparkle-enabled release once; versions predating this updater cannot update themselves.
 
-For production distribution, sign and notarize the app with an Apple Developer ID certificate. GitHub release builds are currently ad-hoc signed; macOS may show Gatekeeper warnings or require users to approve the app manually. Revisit Developer ID signing and notarization before treating releases as production-trusted.
+GitHub release builds are currently ad-hoc signed and are not suitable for distribution. On macOS 27.2.1, the ad-hoc signature was rejected at launch and dyld could not load the embedded Sparkle framework. Reinstalling that same build or approving it in Gatekeeper will not fix the signing problem.
+
+### Release checklist
+
+- [ ] Obtain an Apple Developer ID Application certificate.
+- [ ] Update GitHub Actions to import that certificate, sign the app and embedded Sparkle framework with the same identity, notarize the release, and staple the ticket.
+- [ ] Configure the required certificate and notarization credentials as GitHub Actions secrets, plus `SPARKLE_PRIVATE_KEY`.
+- [ ] Push a version tag to build and publish the signed DMG, ZIP, and appcast.
+- [ ] Verify the downloaded DMG and app signatures, then launch the app on supported Apple Silicon and Intel Macs.
+- [ ] Verify that an installed older Sparkle-enabled version finds, downloads, and installs the new release.
+
+For local development, use a trusted Developer ID signing identity with `make run SIGN_ID="Developer ID Application: Your Name (TEAMID)"`. The default ad-hoc signing is only for build-time checks and is not guaranteed to launch on current macOS.
 
 ## CLI tools and privacy
 
