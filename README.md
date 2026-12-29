@@ -4,7 +4,7 @@ A macOS app that finds data left behind by removed apps, and uninstalls apps tog
 
 ## What Clean Crumbs does
 
-- **Find leftovers:** Scan common user Library folders for data that may belong to removed apps. Review the exact path, size, and reason each item was matched before selecting anything.
+- **Find leftovers:** Choose a Basic scan of common cache, log, saved-state, and preference locations, or use Advanced to select from all supported Library locations. Review the exact path, size, and reason each item was matched before selecting anything.
 - **Uninstall apps:** Remove an app and any related files you choose. App bundles and selected files are moved to Trash so you can review or restore them.
 - **Clean up:** Review caches, app data, logs, preferences, web data, and launch agents by category. Items are not selected automatically.
 - **Manage CLI tools:** Inspect tools installed by Homebrew, global npm, pipx, uv, or Cargo. Unmanaged commands are inventory-only; supported manager removals require a separate confirmation and are not moved to Trash.
@@ -27,8 +27,6 @@ Requires an Apple Silicon or Intel Mac running macOS 13 or later, with Xcode or 
 - `make run` builds and opens the app for the current Mac
 - `make dmg` creates separate Apple Silicon and Intel DMGs in `dist/`
 - `make dmg-arm64` or `make dmg-x86_64` builds only one architecture
-
-In VS Code, press Cmd+Shift+B to run.
 
 ## GitHub Releases
 

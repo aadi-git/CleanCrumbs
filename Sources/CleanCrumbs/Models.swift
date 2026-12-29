@@ -1,6 +1,47 @@
 import SwiftUI
 import AppKit
 
+struct ScanLocation: Identifiable, Hashable {
+    let name: String
+    let description: String
+    var id: String { name }
+
+    static let basicNames: Set<String> = ["Caches", "Logs", "Saved Application State", "Preferences"]
+    static let all = [
+        ScanLocation(name: "Application Support", description: "App databases, profiles, and other persistent support data; may contain user data."),
+        ScanLocation(name: "Caches", description: "Temporary files apps can generally recreate."),
+        ScanLocation(name: "Preferences", description: "App settings and preferences."),
+        ScanLocation(name: "Containers", description: "Sandboxed app data; may contain user-created data."),
+        ScanLocation(name: "Logs", description: "Diagnostic and activity records written by apps."),
+        ScanLocation(name: "Saved Application State", description: "Data used to restore app windows and sessions."),
+        ScanLocation(name: "HTTPStorages", description: "App-managed web storage; may include session-related data."),
+        ScanLocation(name: "WebKit", description: "Data used by apps embedding WebKit; may include website data."),
+        ScanLocation(name: "LaunchAgents", description: "Per-user background-service configuration; removing it can affect startup behavior."),
+        ScanLocation(name: "Application Scripts", description: "Scripts used by apps for automation.")
+    ]
+}
+
+enum ScanMode: String, CaseIterable, Identifiable {
+    case basic
+    case advanced
+
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+    var locations: Set<String> {
+        switch self {
+        case .basic: ScanLocation.basicNames
+        case .advanced: Set(ScanLocation.all.map(\.name))
+        }
+    }
+
+    var description: String {
+        switch self {
+        case .basic: "A shorter scan of common cache, log, saved-state, and preference locations."
+        case .advanced: "All ten locations start selected. Deselect any you want to skip."
+        }
+    }
+}
+
 struct Entry: Identifiable, Sendable {
     var id: URL { url }
     let url: URL

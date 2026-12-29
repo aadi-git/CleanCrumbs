@@ -6,12 +6,35 @@ final class Model: ObservableObject {
     @Published var items: [Leftover] = []
     @Published var selection = Set<URL>()
     @Published var category = CleanGroup.all[0]
+    @Published var scanMode = ScanMode.basic
+    @Published var selectedScanPlaces = ScanMode.basic.locations
+    @Published private(set) var hasScanned = false
     @Published var busy = false
     @Published var progress: Double?
     @Published var remaining = ""
+    private let preferences: UserDefaults
     private var started = Date()
 
-    init() { find() }
+    private enum PreferenceKey {
+        static let scanMode = "scanScopeMode"
+        static let scanPlaces = "scanScopePlaces"
+    }
+
+    init(defaults: UserDefaults = .standard) {
+        preferences = defaults
+        if let storedMode = defaults.string(forKey: PreferenceKey.scanMode)
+            .flatMap(ScanMode.init(rawValue:)) {
+            scanMode = storedMode
+        }
+        if let storedPlaces = defaults.stringArray(forKey: PreferenceKey.scanPlaces) {
+            selectedScanPlaces = Set(storedPlaces).intersection(Set(Finder.places))
+            if scanMode == .basic && selectedScanPlaces != ScanMode.basic.locations {
+                scanMode = .advanced
+            }
+        } else {
+            selectedScanPlaces = scanMode.locations
+        }
+    }
 
     func update(_ fraction: Double) {
         guard busy, fraction >= (progress ?? 0) else { return }
@@ -23,7 +46,7 @@ final class Model: ObservableObject {
     }
 
     @Published var confirming = false
-    @Published var status = "Find data left behind by apps you have removed."
+    @Published var status = "Choose a scan scope, then select Find leftovers to begin."
     @Published var page: Page? = .dashboard
     @Published var search = ""
     @Published var focus: String?
@@ -46,6 +69,49 @@ final class Model: ObservableObject {
     }
     var shown: [Leftover] { search.isEmpty ? items : items.filter { $0.id.localizedCaseInsensitiveContains(search) } }
 
+    func setScanMode(_ mode: ScanMode) {
+        guard !busy, scanMode != mode else { return }
+        scanMode = mode
+        selectedScanPlaces = mode.locations
+        invalidateScanResults()
+        saveScanScope()
+    }
+
+    func setScanLocation(_ location: String, enabled: Bool) {
+        guard !busy, Finder.places.contains(location) else { return }
+        guard selectedScanPlaces.contains(location) != enabled else { return }
+        scanMode = .advanced
+        if enabled {
+            selectedScanPlaces.insert(location)
+        } else {
+            selectedScanPlaces.remove(location)
+        }
+        invalidateScanResults()
+        saveScanScope()
+    }
+
+    func selectAllScanLocations() {
+        guard !busy, selectedScanPlaces != ScanMode.advanced.locations else { return }
+        scanMode = .advanced
+        selectedScanPlaces = ScanMode.advanced.locations
+        invalidateScanResults()
+        saveScanScope()
+    }
+
+    private func invalidateScanResults() {
+        guard hasScanned || !items.isEmpty else { return }
+        hasScanned = false
+        items = []
+        selection = []
+        focus = nil
+        status = "Scan scope changed. Select Find leftovers to refresh results."
+    }
+
+    private func saveScanScope() {
+        preferences.set(scanMode.rawValue, forKey: PreferenceKey.scanMode)
+        preferences.set(selectedScanPlaces.sorted(), forKey: PreferenceKey.scanPlaces)
+    }
+
     func checked(_ url: URL) -> Binding<Bool> {
         Binding(get: { self.selection.contains(url) },
                 set: { if $0 { self.selection.insert(url) } else { self.selection.remove(url) } })
@@ -59,18 +125,29 @@ final class Model: ObservableObject {
     }
 
     func find() {
+        guard !busy else { return }
+        guard !selectedScanPlaces.isEmpty else {
+            status = "Select at least one Library location before scanning."
+            return
+        }
+        let scanPlaces = selectedScanPlaces
+        saveScanScope()
         busy = true; items = []; selection = []; focus = nil; page = .dashboard; status = "Looking…"
+        hasScanned = false
         progress = nil; remaining = ""; started = Date()
         Task {
             let result = await Task.detached {
-                Finder.find { fraction in Task { @MainActor in self.update(fraction) } }
+                Finder.find(places: scanPlaces) { fraction in Task { @MainActor in self.update(fraction) } }
             }.value
             progress = nil
             items = result.items
+            hasScanned = true
             let elapsed = Date().timeIntervalSince(started)
-            status = "\(items.count) possible leftovers found in \(String(format: "%.1f", elapsed)) s."
+            status = "\(items.count) possible leftovers found in \(String(format: "%.1f", elapsed)) s. " +
+                "Selected \(scanPlaces.count) of \(Finder.places.count) Library locations."
             if !result.unreadable.isEmpty { status += " Could not read: " + result.unreadable.joined(separator: ", ") }
-            let line = "\(Date().formatted(date: .abbreviated, time: .shortened)): \(items.count) leftovers, \(bytes(total)), \(String(format: "%.1f", elapsed)) s"
+            let line = "\(Date().formatted(date: .abbreviated, time: .shortened)): \(items.count) leftovers, " +
+                "\(scanPlaces.count)/\(Finder.places.count) locations, \(bytes(total)), \(String(format: "%.1f", elapsed)) s"
             history = Array(([line] + history).prefix(2))
             UserDefaults.standard.set(history, forKey: "scans")
             busy = false

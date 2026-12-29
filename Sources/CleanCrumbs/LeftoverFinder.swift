@@ -2,11 +2,18 @@ import SwiftUI
 import AppKit
 
 enum Finder {
-    static let places = ["Application Support", "Caches", "Preferences", "Containers", "Logs",
-                         "Saved Application State", "HTTPStorages", "WebKit", "LaunchAgents", "Application Scripts"]
+    static let places = ScanLocation.all.map(\.name)
     static let system: Set<String> = ["addressbook", "accounts", "callhistorydb", "callhistorytransactions", "clouddocs",
         "cloudkit", "crashreporter", "diagnosticreports", "fileprovider", "knowledge", "mobilesync", "syncservices",
         "icloud", "geoservices", "familycircle", "passkit", "dock", "animoji", "networkserviceproxy"]
+
+    static func scanTargets(in library: URL, selectedPlaces: Set<String>,
+                            fileManager: FileManager = .default) -> [(place: String, url: URL)] {
+        places.filter { selectedPlaces.contains($0) }.compactMap { place in
+            let url = library.appendingPathComponent(place)
+            return fileManager.fileExists(atPath: url.path) ? (place, url) : nil
+        }
+    }
 
     static func simple(_ s: String) -> String { String(s.lowercased().filter { $0.isLetter || $0.isNumber }) }
 
@@ -110,7 +117,8 @@ enum Finder {
         return total
     }
 
-    static func find(progress: @Sendable (Double) -> Void) -> (items: [Leftover], unreadable: [String]) {
+    static func find(places selectedPlaces: Set<String>,
+                     progress: @Sendable (Double) -> Void) -> (items: [Leftover], unreadable: [String]) {
         let fm = FileManager.default
         let library = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library")
         let installed = installedApps()
@@ -121,9 +129,9 @@ enum Finder {
         unreadable.append(contentsOf: installed.cliInventoryWarnings.map { "CLI inventory: \($0)" })
         let cliInventoryIncomplete = !installed.cliInventoryWarnings.isEmpty
         var candidates: [(key: String, url: URL, place: String, reason: String, uncertain: Bool)] = []
-        for place in places {
-            let dir = library.appendingPathComponent(place)
-            guard fm.fileExists(atPath: dir.path) else { continue }
+        for target in scanTargets(in: library, selectedPlaces: selectedPlaces, fileManager: fm) {
+            let place = target.place
+            let dir = target.url
             guard let children = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else {
                 unreadable.append(place); continue
             }

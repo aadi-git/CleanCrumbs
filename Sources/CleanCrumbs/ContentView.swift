@@ -34,13 +34,14 @@ struct ContentView: View {
                 HStack {
                     Text(page.rawValue).font(.title2.bold())
                     Spacer()
-                    Button("Find leftovers", action: model.find).disabled(model.busy)
+                    Button("Find leftovers", action: model.find)
+                        .disabled(model.busy || model.selectedScanPlaces.isEmpty)
                 }
                 .buttonStyle(Pill())
                 if model.busy {
                     VStack(alignment: .leading) {
                         if let fraction = model.progress {
-                            Text("Measuring folders: \(Int(fraction * 100))% \(model.remaining)")
+                            Text("Measuring candidate sizes: \(Int(fraction * 100))% \(model.remaining)")
                             ProgressView(value: fraction).tint(.blue)
                         } else {
                             Text("Checking installed apps…")
@@ -55,7 +56,7 @@ struct ContentView: View {
                 case .uninstall: UninstallPage()
                 case .cleanup: Cleanup(model: model)
                 case .activity: Activity(model: model)
-                case .settings: SettingsPage()
+                case .settings: SettingsPage(model: model)
                 }
                 if !model.selection.isEmpty && page != .cleanup && page != .uninstall {
                     HStack {
