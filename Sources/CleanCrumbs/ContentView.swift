@@ -8,7 +8,7 @@ struct ContentView: View {
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Simple Cleanup").font(.title3.bold()).padding(.top, 36).padding(.bottom, 20)
+                Text("Clean Crumbs").font(.title3.bold()).padding(.top, 36).padding(.bottom, 20)
                 ForEach(Page.allCases.filter { $0 != .cleanup }) { item in
                     if item == .leftovers || item == .activity {
                         Text(item == .leftovers ? "Utilities" : "App").font(.caption.bold()).foregroundStyle(.secondary).padding(.top, 10)

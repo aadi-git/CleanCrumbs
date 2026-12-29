@@ -51,7 +51,7 @@ final class Model: ObservableObject {
 
     func loadLog() {
         let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("SimpleCleanup/activity.log")
+            .appendingPathComponent("CleanCrumbs/activity.log")
         let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
         log = text.split(separator: "\n").reversed().map(String.init)
     }

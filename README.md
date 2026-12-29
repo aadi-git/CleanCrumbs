@@ -1,4 +1,4 @@
-# Simple Cleanup
+# Clean Crumbs
 
 A macOS app that finds data left behind by removed apps, and uninstalls apps together with their related files. Everything goes to the Trash. It works offline.
 
@@ -7,7 +7,7 @@ A macOS app that finds data left behind by removed apps, and uninstalls apps tog
 Requires an Apple Silicon Mac with Xcode or the Command Line Tools.
 
 - `make run` builds and opens the app
-- `make dmg` creates `dist/SimpleCleanup.dmg`
+- `make dmg` creates `dist/CleanCrumbs.dmg`
 
 In VS Code, press Cmd+Shift+B to run.
 

@@ -20,7 +20,7 @@ enum Scanner {
     static func log(_ line: String) {
         let fm = FileManager.default
         let dir = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("SimpleCleanup")
+            .appendingPathComponent("CleanCrumbs")
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         let file = dir.appendingPathComponent("activity.log")
         if !fm.fileExists(atPath: file.path) { fm.createFile(atPath: file.path, contents: nil) }

@@ -105,7 +105,7 @@ final class UninstallModel: ObservableObject {
             script?.executeAndReturnError(&failure)
             if FileManager.default.fileExists(atPath: url.path) {
                 let reason = failure?[NSAppleScript.errorMessage] as? String ?? error.localizedDescription
-                throw NSError(domain: "SimpleCleanup", code: 1, userInfo: [NSLocalizedDescriptionKey: reason])
+                throw NSError(domain: "CleanCrumbs", code: 1, userInfo: [NSLocalizedDescriptionKey: reason])
             }
         }
     }

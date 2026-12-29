@@ -2,9 +2,9 @@ import SwiftUI
 import AppKit
 
 @main
-struct SimpleCleanupApp: App {
+struct CleanCrumbsApp: App {
     var body: some Scene {
-        WindowGroup("Simple Cleanup") { ContentView().preferredColorScheme(.dark).frame(minWidth: 1080, minHeight: 640) }
+        WindowGroup("Clean Crumbs") { ContentView().preferredColorScheme(.dark).frame(minWidth: 1080, minHeight: 640) }
             .windowStyle(.hiddenTitleBar)
     }
 }
