@@ -100,6 +100,39 @@ final class CLIInventoryTests: XCTestCase {
         XCTAssertFalse(CLIManager.allCases.flatMap { $0.uninstallArguments(for: "example") }.contains("sudo"))
     }
 
+    func testManagerDiscoveryUsesKnownDirectoriesInsteadOfArbitraryPathEntries() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let home = root.appendingPathComponent("home", isDirectory: true)
+        let trusted = home.appendingPathComponent(".local/bin/npm")
+        let arbitrary = root.appendingPathComponent("attacker-bin/npm")
+        for executable in [trusted, arbitrary] {
+            try FileManager.default.createDirectory(at: executable.deletingLastPathComponent(),
+                                                    withIntermediateDirectories: true)
+            try Data("#!/bin/sh\nexit 0\n".utf8).write(to: executable)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
+        }
+
+        let paths = CLIInventory.managerExecutablePaths(for: .npm, home: home, nodeVersionDirectories: [])
+
+        XCTAssertTrue(paths.contains(trusted.path))
+        XCTAssertFalse(paths.contains(arbitrary.path))
+    }
+
+    func testManagerSubprocessEnvironmentDropsInheritedPath() {
+        let environment = CLIInventory.processEnvironment(
+            base: ["PATH": "/tmp/attacker-bin:/usr/bin", "KEEP_ME": "value"],
+            managerDirectory: "/tmp/manager/bin",
+            home: URL(fileURLWithPath: "/tmp/cleancrumbs-test-home")
+        )
+        let paths = environment["PATH"]?.split(separator: ":").map(String.init) ?? []
+
+        XCTAssertEqual(paths.first, "/tmp/manager/bin")
+        XCTAssertFalse(paths.contains("/tmp/attacker-bin"))
+        XCTAssertTrue(paths.contains("/usr/bin"))
+        XCTAssertEqual(environment["KEEP_ME"], "value")
+    }
+
     func testCLIDataMatchingUsesPackageOrExecutableName() {
         let tool = CLITool(manager: .cargo, package: "ripgrep", version: "14.1.1",
                            executables: ["rg"], installLocation: "/Users/test/.cargo/bin",

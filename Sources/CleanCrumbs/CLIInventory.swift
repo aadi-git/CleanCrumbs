@@ -135,7 +135,7 @@ enum CLIInventory {
         process.executableURL = URL(fileURLWithPath: tool.managerPath)
         process.arguments = tool.uninstallArguments
         process.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
-        process.environment = processEnvironment()
+        process.environment = processEnvironment(for: tool.managerPath)
 
         let output = Pipe()
         let errors = Pipe()
@@ -415,6 +415,15 @@ enum CLIInventory {
     }
 
     private static func executablePaths(for manager: CLIManager) -> [String] {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let nvm = home.appendingPathComponent(".nvm/versions/node", isDirectory: true)
+        let versions = (try? FileManager.default.contentsOfDirectory(at: nvm, includingPropertiesForKeys: nil)) ?? []
+        let nodeBins = versions.map { $0.appendingPathComponent("bin", isDirectory: true) }
+        return managerExecutablePaths(for: manager, home: home, nodeVersionDirectories: nodeBins)
+    }
+
+    static func managerExecutablePaths(for manager: CLIManager, home: URL,
+                                       nodeVersionDirectories: [URL]) -> [String] {
         let name: String
         switch manager {
         case .homebrew, .homebrewCask: name = "brew"
@@ -424,17 +433,11 @@ enum CLIInventory {
         case .cargo: name = "cargo"
         case .unmanaged: return []
         }
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        var directories = (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init)
-        directories += [
+        let directories = [
             "/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin", "/usr/local/sbin",
             home.appendingPathComponent(".cargo/bin").path, home.appendingPathComponent(".local/bin").path,
             home.appendingPathComponent(".volta/bin").path, home.appendingPathComponent(".asdf/shims").path
-        ]
-        let nvm = home.appendingPathComponent(".nvm/versions/node", isDirectory: true)
-        if let versions = try? FileManager.default.contentsOfDirectory(at: nvm, includingPropertiesForKeys: nil) {
-            directories += versions.map { $0.appendingPathComponent("bin").path }
-        }
+        ] + nodeVersionDirectories.map(\.path)
         var seen = Set<String>()
         return directories.compactMap { directory in
             let path = URL(fileURLWithPath: directory, isDirectory: true).appendingPathComponent(name).path
@@ -448,7 +451,7 @@ enum CLIInventory {
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
         process.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
-        process.environment = processEnvironment()
+        process.environment = processEnvironment(for: executable)
         let output = Pipe()
         let errors = Pipe()
         process.standardOutput = output
@@ -481,21 +484,30 @@ enum CLIInventory {
         )
     }
 
-    private static func processEnvironment() -> [String: String] {
-        var environment = ProcessInfo.processInfo.environment
+    private static func processEnvironment(for executable: String) -> [String: String] {
+        processEnvironment(
+            base: ProcessInfo.processInfo.environment,
+            managerDirectory: URL(fileURLWithPath: executable).deletingLastPathComponent().path,
+            home: FileManager.default.homeDirectoryForCurrentUser
+        )
+    }
+
+    static func processEnvironment(base: [String: String], managerDirectory: String, home: URL) -> [String: String] {
+        var environment = base
         environment["HOMEBREW_NO_ANALYTICS"] = "1"
         environment["HOMEBREW_NO_AUTO_UPDATE"] = "1"
         environment["npm_config_offline"] = "true"
         environment["UV_OFFLINE"] = "true"
         environment["CARGO_NET_OFFLINE"] = "true"
-        let standardPaths = [
+        let standardPaths = [managerDirectory,
             "/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin", "/usr/local/sbin",
-            FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".cargo/bin").path,
-            FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin").path
+            home.appendingPathComponent(".cargo/bin").path,
+            home.appendingPathComponent(".local/bin").path,
+            home.appendingPathComponent(".volta/bin").path,
+            home.appendingPathComponent(".asdf/shims").path,
+            "/usr/bin", "/bin", "/usr/sbin", "/sbin"
         ]
-        let existing = environment["PATH"] ?? "/usr/bin:/bin"
-        environment["PATH"] = (standardPaths + existing.split(separator: ":").map(String.init))
-            .uniqued().joined(separator: ":")
+        environment["PATH"] = standardPaths.uniqued().joined(separator: ":")
         return environment
     }
 }
