@@ -5,8 +5,8 @@
 <key>CFBundleName</key><string>Clean Crumbs</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
-<key>CFBundleShortVersionString</key><string>0.7.3</string>
-<key>CFBundleVersion</key><string>7003</string>
+<key>CFBundleShortVersionString</key><string>0.7.4</string>
+<key>CFBundleVersion</key><string>7004</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>NSAppleEventsUsageDescription</key><string>Clean Crumbs asks Finder to move protected apps to the Trash.</string>
 <key>NSHighResolutionCapable</key><true/>

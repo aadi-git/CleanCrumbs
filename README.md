@@ -49,8 +49,8 @@ Requires an Apple Silicon or Intel Mac running macOS 13 or later, with Xcode or 
 Push a version tag to build and publish separate Apple Silicon and Intel DMGs:
 
 ```sh
-git tag v0.7.3
-git push origin v0.7.3
+git tag v0.7.4
+git push origin v0.7.4
 ```
 
 Every release tag must have a matching `docs/releases/<tag>.md` file; the release workflow publishes those notes with the DMGs. The tag supplies `CFBundleShortVersionString` for release builds. `CFBundleVersion` is derived from the semantic version. In-app updates are future scope; users currently download new versions manually from GitHub Releases. The Sparkle dependency was removed because macOS rejected its ad-hoc-signed framework at launch.

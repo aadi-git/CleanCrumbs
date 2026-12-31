@@ -3,6 +3,8 @@ import AppKit
 
 @main
 struct CleanCrumbsApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
     var body: some Scene {
         WindowGroup("Clean Crumbs") {
             ContentView()
@@ -10,6 +12,12 @@ struct CleanCrumbsApp: App {
                 .frame(minWidth: 1080, minHeight: 640)
         }
             .windowStyle(.hiddenTitleBar)
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        true
     }
 }
 
